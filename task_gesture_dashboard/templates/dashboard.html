@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Task Dashboard</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <style>
+    body { padding: 20px; }
+    .progress { height: 25px; }
+  </style>
+</head>
+<body>
+  <h1 class="mb-4">Task Dashboard</h1>
+
+  <!-- Add Task Form -->
+  <form id="taskForm" class="mb-3">
+    <input type="text" id="title" placeholder="Title" class="form-control mb-2" required>
+    <input type="text" id="description" placeholder="Description" class="form-control mb-2">
+    <input type="date" id="deadline" class="form-control mb-2">
+    <button type="submit" class="btn btn-primary">Add Task</button>
+  </form>
+
+  <!-- Camera Button -->
+  <button id="cameraBtn" class="btn btn-warning mb-3">Start Camera</button>
+
+  <!-- Progress Bar -->
+  <div class="progress mb-3">
+    <div id="progressBar" class="progress-bar" role="progressbar" style="width: 0%">0%</div>
+  </div>
+
+  <!-- Task List -->
+  <table class="table table-bordered">
+    <thead>
+      <tr>
+        <th>Title</th><th>Description</th><th>Deadline</th><th>Status</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="taskTable"></tbody>
+  </table>
+
+  <script>
+    async function loadTasks() {
+      const res = await fetch("/api/tasks");
+      const tasks = await res.json();
+      const table = document.getElementById("taskTable");
+      table.innerHTML = "";
+      let completed = 0;
+
+      tasks.forEach(t => {
+        if (t.status === "completed") completed++;
+        table.innerHTML += `
+          <tr>
+            <td>${t.title}</td>
+            <td>${t.description}</td>
+            <td>${t.deadline}</td>
+            <td>${t.status}</td>
+            <td>
+              <button onclick="completeTask(${t.id})" class="btn btn-success btn-sm">Complete</button>
+              <button onclick="deleteTask(${t.id})" class="btn btn-danger btn-sm">Delete</button>
+            </td>
+          </tr>`;
+      });
+
+      const progress = tasks.length ? Math.round((completed / tasks.length) * 100) : 0;
+      const bar = document.getElementById("progressBar");
+      bar.style.width = progress + "%";
+      bar.textContent = progress + "%";
+    }
+
+    async function completeTask(id) {
+      await fetch(`/api/tasks/${id}/complete`, { method: "POST" });
+      loadTasks();
+    }
+
+    async function deleteTask(id) {
+      await fetch(`/api/tasks/${id}`, { method: "DELETE" });
+      loadTasks();
+    }
+
+    document.getElementById("taskForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const title = document.getElementById("title").value;
+      const description = document.getElementById("description").value;
+      const deadline = document.getElementById("deadline").value;
+      await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, description, deadline })
+      });
+      e.target.reset();
+      loadTasks();
+    });
+
+    // Camera button
+    document.getElementById("cameraBtn").addEventListener("click", async () => {
+      try {
+        const res = await fetch("/start_camera", { method: "POST" });
+        const data = await res.json();
+        alert(data.message);
+      } catch (err) {
+        console.error(err);
+      }
+    });
+
+    // Initial load
+    loadTasks();
+  </script>
+</body>
+</html>
